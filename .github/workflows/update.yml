@@ -41,6 +41,13 @@ jobs:
             git push
           fi
 
+      - name: Purge jsDelivr cache
+        run: |
+          for i in 1 2 3; do
+            curl -sS --max-time 20 "https://purge.jsdelivr.net/gh/akil-gif/cn-proxy-sub@main/clash.yaml" > /dev/null || true
+            sleep 2
+          done
+
       - name: Mirror to Gitee
         env:
           GITEE_SSH_KEY: ${{ secrets.GITEE_SSH_KEY }}
