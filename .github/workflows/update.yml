@@ -1,0 +1,52 @@
+name: update-cn-proxy-sub
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-cn-proxy-sub
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Regenerate clash.yaml
+        run: python gen_clash.py
+
+      - name: Commit to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add clash.yaml
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -m "chore: refresh clash.yaml $(date -u +%FT%TZ)"
+            git push
+          fi
+
+      - name: Mirror to Gitee
+        env:
+          GITEE_DEPLOY_KEY: ${{ secrets.GITEE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$GITEE_DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan gitee.com >> ~/.ssh/known_hosts 2>/dev/null || true
+          git remote remove gitee 2>/dev/null || true
+          git remote add gitee git@gitee.com:yun-stole-my-drink/cn-proxy-sub.git
+          git push gitee HEAD:master --force

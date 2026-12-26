@@ -1,0 +1,4 @@
+status.log
+push.log
+__pycache__/
+*.pyc
