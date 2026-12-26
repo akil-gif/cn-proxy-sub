@@ -14,7 +14,7 @@
 ## 工作原理
 
 - `gen_clash.py`：抓取 proxy.scdn.io（CN HTTP/SOCKS5）、proxifly CN 列表、89IP 等公开免费代理源，逐条 HTTP 实测（`http://myip.ipip.net/`），只保留回显归属地为「中国」且可连通的节点，输出 `clash.yaml`。
-- `.github/workflows/update.yml`：GitHub Actions 每 15 分钟自动运行，提交到 GitHub 并强制同步到 Gitee 仓库 `yun-stole-my-drink/cn-proxy-sub`（通过部署公钥 `GITEE_DEPLOY_KEY`）。
+- `.github/workflows/update.yml`：GitHub Actions 每 15 分钟自动运行，提交到 GitHub 并强制同步到 Gitee 仓库 `yun-stole-my-drink/cn-proxy-sub`（通过账号 SSH 公钥，Actions secret `GITEE_SSH_KEY`）。
 
 ## Clash Verge 使用
 
