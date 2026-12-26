@@ -20,6 +20,17 @@ def fetch(url, timeout=20):
         return r.read().decode("utf-8", "replace")
 
 
+def fetch_retry(url, tries=3, delay=2, timeout=20):
+    last = None
+    for _ in range(tries):
+        try:
+            return fetch(url, timeout=timeout)
+        except Exception as e:
+            last = e
+            time.sleep(delay)
+    raise last
+
+
 def parse_hp(body, kind, tls=False):
     out = []
     for line in body.splitlines():
@@ -33,10 +44,10 @@ def collect():
     cands = []
     notes = []
 
-    for proto, kind, limit in [("http", "http", 150), ("socks5", "socks5", 90)]:
+    for proto, kind, limit, tls in [("http", "http", 150, False), ("socks5", "socks5", 90, False), ("https", "http", 60, True)]:
         try:
-            body = fetch(f"https://proxy.scdn.io/text.php?protocol={proto}&country_code=CN")
-            items = parse_hp(body, kind)[:limit]
+            body = fetch_retry(f"https://proxy.scdn.io/text.php?protocol={proto}&country_code=CN")
+            items = parse_hp(body, kind, tls)[:limit]
             cands += items
             notes.append(f"scdn {proto}: {len(items)}")
         except Exception as e:
@@ -80,7 +91,7 @@ def collect():
         notes.append(f"proxifly FAIL {e}")
 
     try:
-        body = fetch("https://www.89ip.cn/")
+        body = fetch_retry("https://www.89ip.cn/")
         pairs = re.findall(r"(\d{1,3}(?:\.\d{1,3}){3})\s*</td>\s*<td[^>]*>\s*(\d{2,5})\s*<", body)
         items = [("http", ip, int(port), False) for ip, port in pairs[:40]]
         cands += items
@@ -104,16 +115,16 @@ def check(item):
     proxy = scheme + f"{ip}:{port}"
     try:
         r = subprocess.run(
-            [CURL, "-sS", "--max-time", "4", "--proxy", proxy, CHECK_TARGET],
-            capture_output=True, timeout=9,
+            [CURL, "-sS", "--max-time", "6", "--proxy", proxy, CHECK_TARGET],
+            capture_output=True, timeout=12,
         )
         out = r.stdout.decode("utf-8", "replace").strip()
         if r.returncode == 0 and "当前 IP" in out:
             # also require a working HTTPS CONNECT tunnel with a valid certificate
             try:
                 r2 = subprocess.run(
-                    [CURL, "-sS", "--max-time", "6", "--proxy", proxy, "https://myip.ipip.net/"],
-                    capture_output=True, timeout=11,
+                    [CURL, "-sS", "--max-time", "8", "--proxy", proxy, "https://myip.ipip.net/"],
+                    capture_output=True, timeout=14,
                 )
             except Exception:
                 return item, False, ""
