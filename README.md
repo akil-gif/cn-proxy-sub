@@ -4,11 +4,13 @@
 
 ## 订阅地址
 
-- **订阅地址（国内可直连，推荐）**：
+- **订阅地址（推荐，实时跟随 GitHub，无 CDN 缓存）**：
+  `https://gh-proxy.com/https://raw.githubusercontent.com/akil-gif/cn-proxy-sub/main/clash.yaml`
+- 备用（同样实时）：
+  `https://ghproxy.net/https://raw.githubusercontent.com/akil-gif/cn-proxy-sub/main/clash.yaml`
+- 备用（jsDelivr，可能有缓存延迟）：
   `https://cdn.jsdelivr.net/gh/akil-gif/cn-proxy-sub@main/clash.yaml`
-- 备用（jsDelivr 中国节点，可能缓存较久）：
-  `https://jsd.onmicrosoft.cn/gh/akil-gif/cn-proxy-sub@main/clash.yaml`
-- GitHub Raw（需能访问 GitHub）：
+- GitHub Raw（需能直连 GitHub）：
   `https://raw.githubusercontent.com/akil-gif/cn-proxy-sub/main/clash.yaml`
 
 ## 工作原理
