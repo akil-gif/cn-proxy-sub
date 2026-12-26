@@ -2,7 +2,7 @@
 """Fetch CN free-proxy sources, verify connectivity, render a Clash/Mihomo profile (clash.yaml).
 Cross-platform: works on Windows (curl.exe) and Linux GitHub Actions runners (curl).
 """
-import os, re, time, subprocess, urllib.request, concurrent.futures
+import os, re, time, json, subprocess, urllib.request, concurrent.futures
 from datetime import datetime
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -84,7 +84,7 @@ def collect():
             else:
                 cands.append(("http", ip, port, False))
             n += 1
-            if n >= 140:
+            if n >= 320:
                 break
         notes.append(f"proxifly: {n}")
     except Exception as e:
@@ -98,6 +98,60 @@ def collect():
         notes.append(f"89ip: {len(items)}")
     except Exception as e:
         notes.append(f"89ip FAIL {e}")
+
+    # 89ip pages 2-3
+    for pg in (2, 3):
+        try:
+            body = fetch_retry(f"https://www.89ip.cn/index_{pg}.html", tries=2, delay=1)
+            pairs = re.findall(r"(\d{1,3}(?:\.\d{1,3}){3})\s*</td>\s*<td[^>]*>\s*(\d{2,5})\s*<", body)
+            items = [("http", ip, int(port), False) for ip, port in pairs[:40]]
+            cands += items
+            notes.append(f"89ip-p{pg}: {len(items)}")
+        except Exception as e:
+            notes.append(f"89ip-p{pg} FAIL {e}")
+
+    # geonode CN API (pages 1-2)
+    for pg in (1, 2):
+        try:
+            body = fetch_retry(f"https://proxylist.geonode.com/api/proxy-list?limit=100&page={pg}&sort_by=lastChecked&sort_type=desc&country=CN", tries=2, delay=1)
+            j = json.loads(body)
+            n = 0
+            for it in j.get("data", []):
+                ip = it.get("ip")
+                try:
+                    port = int(it.get("port", 0))
+                except Exception:
+                    continue
+                protos = [str(x).lower() for x in (it.get("protocols") or [])]
+                if not ip or not port:
+                    continue
+                if "socks5" in protos and "http" not in protos:
+                    cands.append(("socks5", ip, port, False))
+                else:
+                    cands.append(("http", ip, port, ("https" in protos and "http" not in protos)))
+                n += 1
+            notes.append(f"geonode-p{pg}: {n}")
+        except Exception as e:
+            notes.append(f"geonode-p{pg} FAIL {e}")
+
+    # proxy-list.download API
+    for typ, kind in [("http", "http"), ("socks5", "socks5")]:
+        try:
+            body = fetch_retry(f"https://www.proxy-list.download/api/v1/get?type={typ}&country=CN", tries=2, delay=1)
+            items = parse_hp(body, kind)[:60]
+            cands += items
+            notes.append(f"pld-{typ}: {len(items)}")
+        except Exception as e:
+            notes.append(f"pld-{typ} FAIL {e}")
+
+    # proxyscrape API
+    try:
+        body = fetch_retry("https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&country=cn&proxy_format=ipport&format=text", tries=2, delay=1)
+        items = parse_hp(body, "http")[:60]
+        cands += items
+        notes.append(f"proxyscrape: {len(items)}")
+    except Exception as e:
+        notes.append(f"proxyscrape FAIL {e}")
 
     seen = set()
     uniq = []
